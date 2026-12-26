@@ -1,64 +1,51 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
   html {
+    background-color: #f6f7f9;
+    color: #0f172a;
     font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
     scroll-behavior: smooth;
   }
 
-  button,
-  a,
-  input,
-  textarea,
-  select {
-    font-family: inherit;
+  body {
+    margin: 0;
+    min-height: 100vh;
   }
 }
 
-.cmd-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+.code-scroll::-webkit-scrollbar {
+  height: 7px;
+  width: 7px;
 }
 
-.cmd-scroll::-webkit-scrollbar {
-  height: 6px;
+.code-scroll::-webkit-scrollbar-track {
+  background: #0f172a;
 }
 
-.cmd-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.cmd-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.35);
+.code-scroll::-webkit-scrollbar-thumb {
+  background: #334155;
   border-radius: 9999px;
 }
 
-.cmd-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(148, 163, 184, 0.55);
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-toast-in {
-  animation: toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+.code-scroll::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-toast-in {
-    animation: none;
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

@@ -1,173 +1,163 @@
 import { useState } from 'react';
-import {
-  Check,
-  Copy,
-  Pencil,
-  Pin,
-  Trash2,
-  WrapText,
-} from 'lucide-react';
-import { CATEGORY_LABELS } from '../data/defaultCommands';
-import type { CommandItem, ShellType } from '../types/commands';
+import { Check, Copy, Pencil, Pin, Trash2, WrapText } from 'lucide-react';
+import { CATEGORY_LABELS } from '../data/commands';
+import type { CommandItem } from '../types';
+import { copyToClipboard } from '../utils/clipboard';
 
 interface CommandCardProps {
   item: CommandItem;
   commandText: string;
-  shell: ShellType;
   isPinned: boolean;
-  onCopy: (text: string, label?: string) => Promise<void>;
   onTogglePin: (id: string) => void;
   onEdit?: (item: CommandItem) => void;
-  onDelete?: (item: CommandItem) => void;
+  onDelete?: (id: string) => void;
+  onCopied?: (title: string) => void;
 }
 
 export function CommandCard({
   item,
   commandText,
-  shell,
   isPinned,
-  onCopy,
   onTogglePin,
   onEdit,
   onDelete,
+  onCopied,
 }: CommandCardProps) {
   const [copied, setCopied] = useState(false);
   const [wrapped, setWrapped] = useState(false);
 
   const handleCopy = async () => {
-    await onCopy(commandText, item.title);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    const ok = await copyToClipboard(commandText);
+    if (ok) {
+      setCopied(true);
+      onCopied?.(item.title);
+      window.setTimeout(() => setCopied(false), 1600);
+    }
   };
 
-  const shellLabel = shell === 'ps7' ? 'PowerShell 7' : 'Windows CMD';
-
   return (
-    <article className="rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-slate-300">
+    <article className="bg-white border border-slate-200 rounded-xl p-5 space-y-3.5 transition-colors hover:border-slate-300">
+      {/* Header: unboxed metadata + title + action buttons */}
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
             <span>{CATEGORY_LABELS[item.category]}</span>
             <span aria-hidden="true">·</span>
-            <span>{shellLabel}</span>
-            {isPinned && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-medium text-[#2563EB]">Đã ghim</span>
-              </>
-            )}
+            <span>{item.shell}</span>
             {item.isCustom && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="font-medium text-slate-700">Lệnh riêng</span>
+                <span className="text-slate-700 font-medium">Lệnh riêng</span>
+              </>
+            )}
+            {isPinned && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-blue-700 font-medium">Đã ghim</span>
               </>
             )}
           </div>
-
-          <h3 className="mt-1 text-[16px] font-semibold leading-snug text-slate-900">
+          <h3 className="text-base font-semibold text-slate-900 leading-snug">
             {item.title}
           </h3>
-
-          {item.description && (
-            <p className="mt-1 text-sm leading-relaxed text-slate-600">
-              {item.description}
-            </p>
-          )}
+          <p className="text-sm text-slate-600 leading-relaxed max-w-[75ch]">
+            {item.description}
+          </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          {commandText.length > 96 && (
-            <button
-              type="button"
-              onClick={() => setWrapped((prev) => !prev)}
-              className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                wrapped
-                  ? 'border-blue-200 bg-blue-50 text-[#2563EB]'
-                  : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800'
-              }`}
-              title={wrapped ? 'Thu gọn 1 dòng' : 'Xem đủ nhiều dòng'}
-              aria-label={wrapped ? 'Thu gọn 1 dòng' : 'Xem đủ nhiều dòng'}
-            >
-              <WrapText className="h-4 w-4" />
-            </button>
-          )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setWrapped((prev) => !prev)}
+            title={wrapped ? 'Chuyển sang cuộn ngang' : 'Xuống dòng tự động'}
+            aria-label={wrapped ? 'Chuyển sang cuộn ngang' : 'Xuống dòng tự động'}
+            className={`p-2 rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              wrapped
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-500 border-slate-200 hover:text-slate-800 hover:bg-slate-50'
+            }`}
+          >
+            <WrapText className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onTogglePin(item.id)}
+            title={isPinned ? 'Bỏ ghim lệnh' : 'Ghim lên đầu'}
+            aria-label={isPinned ? 'Bỏ ghim lệnh' : 'Ghim lên đầu'}
+            className={`p-2 rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              isPinned
+                ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                : 'bg-white text-slate-500 border-slate-200 hover:text-slate-800 hover:bg-slate-50'
+            }`}
+          >
+            <Pin className="w-4 h-4" />
+          </button>
 
           {item.isCustom && onEdit && (
             <button
               type="button"
               onClick={() => onEdit(item)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-              title="Sửa lệnh này"
-              aria-label="Sửa lệnh này"
+              title="Sửa lệnh"
+              aria-label="Sửa lệnh"
+              className="p-2 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             >
-              <Pencil className="h-4 w-4" />
+              <Pencil className="w-4 h-4" />
             </button>
           )}
 
           {item.isCustom && onDelete && (
             <button
               type="button"
-              onClick={() => onDelete(item)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-              title="Xóa lệnh này"
-              aria-label="Xóa lệnh này"
+              onClick={() => onDelete(item.id)}
+              title="Xóa lệnh"
+              aria-label="Xóa lệnh"
+              className="p-2 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-red-700 hover:border-red-200 hover:bg-red-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="w-4 h-4" />
             </button>
           )}
+        </div>
+      </div>
 
+      {/* Code Block */}
+      <div className="relative flex items-stretch bg-slate-900 rounded-lg overflow-hidden">
+        <pre
+          className={`code-scroll flex-1 m-0 px-4 py-3.5 text-[13px] leading-relaxed font-mono text-slate-100 select-all ${
+            wrapped ? 'whitespace-pre-wrap break-all' : 'overflow-x-auto whitespace-pre'
+          }`}
+        >
+          <code>{commandText}</code>
+        </pre>
+
+        <div className="flex items-start p-2 bg-slate-900/95 border-l border-slate-800 shrink-0">
           <button
             type="button"
-            onClick={() => onTogglePin(item.id)}
-            className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-              isPinned
-                ? 'border-blue-200 bg-blue-50 text-[#2563EB] hover:bg-blue-100'
-                : 'border-slate-200 bg-white text-slate-400 hover:bg-slate-50 hover:text-slate-700'
+            onClick={handleCopy}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
+              copied
+                ? 'bg-emerald-600 text-white'
+                : 'bg-slate-800 text-slate-100 hover:bg-slate-700'
             }`}
-            title={isPinned ? 'Bỏ ghim lệnh' : 'Ghim lên đầu danh sách'}
-            aria-label={isPinned ? 'Bỏ ghim lệnh' : 'Ghim lên đầu danh sách'}
           >
-            <Pin className="h-4 w-4" />
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                Đã chép
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                Chép
+              </>
+            )}
           </button>
         </div>
       </div>
 
-      <div className="mt-3.5 flex items-stretch overflow-hidden rounded-lg bg-[#0F172A] text-slate-100">
-        <div
-          className={`cmd-scroll min-w-0 flex-1 px-4 py-3 font-mono text-[13px] leading-relaxed ${
-            wrapped
-              ? 'whitespace-pre-wrap break-words'
-              : 'overflow-x-auto whitespace-nowrap'
-          }`}
-        >
-          <code>{commandText}</code>
-        </div>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className={`flex shrink-0 items-center gap-1.5 border-l border-slate-800 px-4 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 whitespace-nowrap ${
-            copied
-              ? 'bg-emerald-600/20 text-emerald-300'
-              : 'bg-[#0F172A] text-slate-200 hover:bg-slate-800 hover:text-white'
-          }`}
-          aria-label={`Sao chép lệnh ${item.title}`}
-        >
-          {copied ? (
-            <>
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Đã chép</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Chép</span>
-            </>
-          )}
-        </button>
-      </div>
-
+      {/* Optional practical tip */}
       {item.note && (
-        <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
+        <p className="text-xs text-slate-500 leading-relaxed">
           {item.note}
         </p>
       )}

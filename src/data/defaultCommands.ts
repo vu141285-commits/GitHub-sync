@@ -63,7 +63,115 @@ export const CATEGORY_LABELS: Record<BuiltInCategory | 'custom', string> = {
 };
 
 export const DEFAULT_COMMANDS: CommandItem[] = [
-  // Tải lên (7)
+  // Tải lên (8)
+  {
+    id: 'upload-rename-parallel-6',
+    category: 'upload',
+    title: 'Đổi tên an toàn & upload song song 6 luồng (ghi đè + xóa)',
+    description:
+      'Tự bỏ dấu tiếng Việt, khoảng trắng, ký tự đặc biệt, bỏ qua file 0 byte / >= 2GB / desktop.ini / Thumbs.db, upload song song đúng 6 luồng (tự thử lại 3 lần nếu lỗi mạng) và chỉ xóa file gốc khi upload thành công.',
+    note: 'Nút "Chép lệnh up + ghi đè + xóa" trên thanh trên cùng sẽ chép nhanh chính script này. Tự chạy song song 6 luồng trên PowerShell 7+ (tự chuyển tuần tự trên PowerShell 5.1).',
+    ps7: `& {
+  $dir = "{PS_FOLDER}"
+  $repo = "{OWNER}/{REPO}"
+  $tag = "{TAG}"
+  $maxParallel = 6
+  $maxBytes = 2GB
+  $skipNames = @('desktop.ini', 'thumbs.db')
+
+  if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+    Write-Host "Không tìm thấy thư mục: $dir" -ForegroundColor Red
+    return
+  }
+
+  if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+    Write-Host "Chưa tìm thấy lệnh 'gh'. Hãy cài GitHub CLI rồi mở lại Terminal." -ForegroundColor Red
+    return
+  }
+
+  # Bước 1: Đổi tên an toàn (gom mảng trước khi đổi tên để tránh duyệt lặp file)
+  $filesToRename = @(Get-ChildItem -LiteralPath $dir -File | Where-Object { $skipNames -notcontains $_.Name.ToLowerInvariant() })
+  foreach ($item in $filesToRename) {
+    $ext = ([regex]::Replace($item.Extension, '[^a-zA-Z0-9.]', '')).ToLowerInvariant()
+    $base = [IO.Path]::GetFileNameWithoutExtension($item.Name).Normalize([Text.NormalizationForm]::FormD)
+    $base = ([regex]::Replace($base, '\\p{Mn}', '')).Replace('đ','d').Replace('Đ','D')
+    $base = ([regex]::Replace($base, '[^a-zA-Z0-9._-]+', '-')).Trim('.-_')
+    if ($base.Length -gt 120) { $base = $base.Substring(0,120).Trim('.-_') }
+    if (-not $base) { $base = 'file' }
+    $newName = "$base$ext"
+    if ($newName -cne $item.Name) {
+      $candidate = $newName
+      if ($newName.ToLowerInvariant() -ne $item.Name.ToLowerInvariant()) {
+        $i = 1
+        while (Test-Path -LiteralPath (Join-Path $dir $candidate)) { $candidate = "$base-$i$ext"; $i++ }
+      }
+      try {
+        Rename-Item -LiteralPath $item.FullName -NewName $candidate -ErrorAction Stop
+        Write-Host "Đã đổi tên: $($item.Name) -> $candidate" -ForegroundColor DarkGray
+      } catch {
+        Write-Host "Không đổi tên được (file đang mở?): $($item.Name)" -ForegroundColor Yellow
+      }
+    }
+  }
+
+  # Bước 2: Báo trước file 0 byte hoặc >= 2GB
+  $allFiles = @(Get-ChildItem -LiteralPath $dir -File | Where-Object { $skipNames -notcontains $_.Name.ToLowerInvariant() })
+  foreach ($f in ($allFiles | Where-Object { $_.Length -eq 0 -or $_.Length -ge $maxBytes })) {
+    Write-Host "BỎ QUA (0 byte hoặc >= 2GB): $($f.Name)" -ForegroundColor Yellow
+  }
+
+  $uploadList = @($allFiles | Where-Object { $_.Length -gt 0 -and $_.Length -lt $maxBytes })
+  if ($uploadList.Count -eq 0) {
+    Write-Host "Không có file hợp lệ để upload trong: $dir" -ForegroundColor Yellow
+    return
+  }
+
+  $worker = @'
+param($file, $repo, $tag)
+$ok = $false
+for ($try = 1; $try -le 3; $try++) {
+  Write-Host "Uploading ($try/3): $($file.Name)..."
+  $code = 1
+  try {
+    $LASTEXITCODE = 1
+    gh release upload $tag $file.FullName -R $repo --clobber
+    $code = $LASTEXITCODE
+  } catch {
+    Write-Host "Lỗi gọi gh ($($file.Name)): $($_.Exception.Message)" -ForegroundColor Red
+    $code = 1
+  }
+  if ($code -eq 0) { $ok = $true; break }
+  if ($try -lt 3) { Start-Sleep -Seconds (2 * $try) }
+}
+if ($ok) {
+  try {
+    Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop
+    Write-Host "OK & đã xóa: $($file.Name)" -ForegroundColor Green
+  } catch {
+    Write-Host "Upload OK nhưng không xóa được: $($file.Name)" -ForegroundColor Yellow
+  }
+} else {
+  Write-Host "LỖI sau 3 lần thử, giữ lại file: $($file.Name)" -ForegroundColor Red
+}
+'@
+
+  # Bước 3: PowerShell 7+ upload song song 6 luồng; PowerShell 5.1 tự chạy tuần tự
+  if ($PSVersionTable.PSVersion.Major -ge 7) {
+    $uploadList | ForEach-Object -Parallel {
+      $fn = [scriptblock]::Create($using:worker)
+      & $fn $_ $using:repo $using:tag
+    } -ThrottleLimit $maxParallel
+  } else {
+    Write-Host "Đang chạy PowerShell $($PSVersionTable.PSVersion) — tự chuyển sang upload tuần tự." -ForegroundColor Yellow
+    $fn = [scriptblock]::Create($worker)
+    foreach ($f in $uploadList) {
+      & $fn $f $repo $tag
+    }
+  }
+}`,
+    cmd: 'for %F in ("{CMD_FOLDER}\\*") do @if /I not "%~nxF"=="desktop.ini" if /I not "%~nxF"=="thumbs.db" (if %~zF GTR 0 if %~zF LSS 2147483648 (echo Uploading "%~nxF"... & gh release upload {TAG} "%~fF" -R {OWNER}/{REPO} --clobber && del /F /Q "%~fF") else (echo BO QUA: "%~nxF"))',
+    defaultPinned: true,
+  },
   {
     id: 'upload-all-files',
     category: 'upload',
@@ -92,7 +200,7 @@ export const DEFAULT_COMMANDS: CommandItem[] = [
     title: 'Upload, ghi đè (--clobber) và TỰ XÓA file gốc sau khi up xong',
     description:
       'Giải phóng ổ cứng ngay lập tức: upload toàn bộ file trong thư mục đã chọn, ghi đè nếu trùng tên và chỉ xóa file trên PC khi gh trả về thành công.',
-    note: 'Nút "Chép lệnh up + ghi đè + xóa" trên thanh trên cùng cũng sao chép nhanh chính câu lệnh này.',
+    note: 'Bản đơn giản chạy tuần tự (không đổi tên tự động). Dùng lệnh "Đổi tên an toàn & upload song song 6 luồng" nếu muốn tự bỏ dấu tiếng Việt và chạy nhanh hơn.',
     ps7: 'Get-ChildItem -Path "{PS_FOLDER}" -File | Where-Object { $_.Name -ne \'desktop.ini\' } | ForEach-Object { Write-Host "Uploading $($_.Name)..." ; gh release upload {TAG} $_.FullName -R {OWNER}/{REPO} --clobber ; if ($LASTEXITCODE -eq 0) { Remove-Item -LiteralPath $_.FullName -Force ; Write-Host "OK & đã xóa: $($_.Name)" -ForegroundColor Green } else { Write-Host "LỖI, giữ lại file: $($_.Name)" -ForegroundColor Red } }',
     cmd: 'for %F in ("{CMD_FOLDER}\\*") do @if /I not "%~nxF"=="desktop.ini" (echo Uploading "%~nxF"... & gh release upload {TAG} "%~fF" -R {OWNER}/{REPO} --clobber && del /F /Q "%~fF")',
   },
