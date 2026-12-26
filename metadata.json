@@ -1,0 +1,6 @@
+{
+  "name": "GitRelease CMD",
+  "description": "Sổ tay câu lệnh GitHub Releases cho PC Windows (PowerShell 7 & CMD) với tham số đồng bộ tự động, chọn nhanh thư mục, ghim lệnh, sao lưu JSON và lưu lệnh riêng.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
