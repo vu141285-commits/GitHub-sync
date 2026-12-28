@@ -7,11 +7,14 @@ export const PRESET_FOLDERS: Array<{ label: string; value: string }> = [
   { label: 'Desktop', value: '$env:USERPROFILE\\Desktop' },
 ];
 
+export const DEFAULT_FOLDER =
+  'C:\\Users\\Administrator\\Downloads\\UAV-Downloader\\dist\\UAV_Classic\\download';
+
 export const DEFAULT_CONFIG: WorkspaceConfig = {
   repo: 'vu141285-commits/video',
-  tag: '1.0',
-  folder: '$env:USERPROFILE\\Documents',
-  threads: 6,
+  tag: 'ai',
+  folder: DEFAULT_FOLDER,
+  threads: 32,
   sanitizeNames: true,
   skipOver2GB: true,
   clobber: true,
@@ -44,10 +47,7 @@ export const DEFAULT_PINNED_IDS = [
 ];
 
 function safeFolderExpr(folder: string): string {
-  const trimmed = folder.trim() || '$env:USERPROFILE\\Documents';
-  if (trimmed.includes('$env:')) {
-    return `"${trimmed.replace(/"/g, '`"')}"`;
-  }
+  const trimmed = folder.trim() || DEFAULT_FOLDER;
   return `"${trimmed.replace(/"/g, '`"')}"`;
 }
 
@@ -56,7 +56,7 @@ function safeRepo(repo: string): string {
 }
 
 function safeTag(tag: string): string {
-  return tag.trim() || '1.0';
+  return tag.trim() || 'ai';
 }
 
 function buildFilter(config: WorkspaceConfig): string {
@@ -104,7 +104,7 @@ function buildParallelUpload(
   const tag = safeTag(config.tag);
 
   const okAction = deleteAfter
-    ? `Remove-Item -LiteralPath $_.FullName -Force ; Write-Host "OK & đã xóa: $($_.Name)" -ForegroundColor Green`
+    ? `Remove-Item -LiteralPath $_.FullName -Force ; Write-Host "OK & da xoa: $($_.Name)" -ForegroundColor Green`
     : `Write-Host "OK: $($_.Name)" -ForegroundColor Green`;
 
   const uploadBody =
@@ -112,15 +112,17 @@ function buildParallelUpload(
       ? [
           `Get-ChildItem -LiteralPath $dir -File | Where-Object ${filter} | ForEach-Object -Parallel {`,
           `  Write-Host "Uploading $($_.Name)..."`,
+          `  $LASTEXITCODE = 1`,
           `  gh release upload $using:tag $_.FullName -R $using:repo${clobberFlag}`,
-          `  if ($LASTEXITCODE -eq 0) { ${okAction} } else { Write-Host "LỖI, giữ lại file: $($_.Name)" -ForegroundColor Red }`,
+          `  if ($LASTEXITCODE -eq 0) { ${okAction} } else { Write-Host "LOI, giu lai: $($_.Name)" -ForegroundColor Red }`,
           `} -ThrottleLimit ${threads}`,
         ]
       : [
           `Get-ChildItem -LiteralPath $dir -File | Where-Object ${filter} | ForEach-Object {`,
           `  Write-Host "Uploading $($_.Name)..."`,
+          `  $LASTEXITCODE = 1`,
           `  gh release upload $tag $_.FullName -R $repo${clobberFlag}`,
-          `  if ($LASTEXITCODE -eq 0) { ${okAction} } else { Write-Host "LỖI, giữ lại file: $($_.Name)" -ForegroundColor Red }`,
+          `  if ($LASTEXITCODE -eq 0) { ${okAction} } else { Write-Host "LOI, giu lai: $($_.Name)" -ForegroundColor Red }`,
           `}`,
         ];
 
@@ -195,7 +197,7 @@ export const BUILTIN_COMMANDS: CommandItem[] = [
     title: 'Upload song song nhiều luồng (tùy chỉnh đổi tên, ghi đè & xóa)',
     description:
       'Tự áp dụng cấu hình bên trên: chạy song song theo số luồng bạn chọn, tự đổi tên bỏ [ ] # emoji, lọc file < 2GB và chỉ xóa file gốc khi upload thành công.',
-    note: 'Chạy trên PowerShell 7 (pwsh). Nếu bị GitHub giới hạn tốc độ, hãy hạ số luồng xuống 3 hoặc 4.',
+    note: 'Chạy trên PowerShell 7 (pwsh). Nếu dùng 32 luồng bị GitHub báo lỗi giới hạn tốc độ (429/403), hãy hạ xuống 6 hoặc 8 luồng.',
     category: 'upload',
     shell: 'PowerShell 7',
     defaultPinned: true,

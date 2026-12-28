@@ -8,6 +8,7 @@ import {
   BUILTIN_COMMANDS,
   CATEGORIES,
   DEFAULT_CONFIG,
+  DEFAULT_FOLDER,
   DEFAULT_PINNED_IDS,
   resolveCommandText,
 } from './data/commands';
@@ -19,7 +20,21 @@ import type {
 } from './types';
 import { copyToClipboard, downloadTextFile } from './utils/clipboard';
 
-const STORAGE_KEY = 'gitrelease-cmd-state-v1';
+const PREV_STORAGE_KEY = 'gitrelease-cmd-state-v1';
+const STORAGE_KEY = 'gitrelease-cmd-state-v2';
+
+const DEFAULT_SAVED_FOLDERS = [DEFAULT_FOLDER, 'D:\\Videos'];
+
+function ensureSavedFolders(folders: unknown): string[] {
+  const valid = Array.isArray(folders)
+    ? folders.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    : [];
+  const merged = [DEFAULT_FOLDER, ...valid];
+  if (!merged.includes('D:\\Videos')) {
+    merged.push('D:\\Videos');
+  }
+  return Array.from(new Set(merged));
+}
 
 function loadInitialState(): SavedState {
   try {
@@ -29,13 +44,29 @@ function loadInitialState(): SavedState {
       return {
         config: { ...DEFAULT_CONFIG, ...(parsed.config ?? {}) },
         savedFolders: Array.isArray(parsed.savedFolders)
-          ? parsed.savedFolders
-          : ['D:\\Videos'],
+          ? parsed.savedFolders.filter((s): s is string => typeof s === 'string')
+          : DEFAULT_SAVED_FOLDERS,
         pinnedIds: Array.isArray(parsed.pinnedIds)
           ? parsed.pinnedIds
           : DEFAULT_PINNED_IDS,
         customCommands: Array.isArray(parsed.customCommands)
           ? parsed.customCommands
+          : [],
+      };
+    }
+
+    // Preserve custom commands, pins, and folders from v1 while applying the updated default config.
+    const prevRaw = window.localStorage.getItem(PREV_STORAGE_KEY);
+    if (prevRaw) {
+      const prev = JSON.parse(prevRaw) as Partial<SavedState>;
+      return {
+        config: { ...DEFAULT_CONFIG },
+        savedFolders: ensureSavedFolders(prev.savedFolders),
+        pinnedIds: Array.isArray(prev.pinnedIds)
+          ? prev.pinnedIds
+          : DEFAULT_PINNED_IDS,
+        customCommands: Array.isArray(prev.customCommands)
+          ? prev.customCommands
           : [],
       };
     }
@@ -45,7 +76,7 @@ function loadInitialState(): SavedState {
 
   return {
     config: DEFAULT_CONFIG,
-    savedFolders: ['D:\\Videos'],
+    savedFolders: DEFAULT_SAVED_FOLDERS,
     pinnedIds: DEFAULT_PINNED_IDS,
     customCommands: [],
   };

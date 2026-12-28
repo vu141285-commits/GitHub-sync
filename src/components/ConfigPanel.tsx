@@ -15,7 +15,7 @@ interface ConfigPanelProps {
   onOpenAddModal: () => void;
 }
 
-const THREAD_OPTIONS = [1, 2, 4, 6, 8];
+const THREAD_OPTIONS = [1, 4, 6, 8, 16, 32];
 
 export function ConfigPanel({
   config,
@@ -87,7 +87,7 @@ export function ConfigPanel({
               return (
                 <div
                   key={folder}
-                  className={`inline-flex items-center rounded-lg border text-sm transition-colors ${
+                  className={`inline-flex max-w-full items-center rounded-lg border text-sm transition-colors ${
                     active
                       ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
@@ -96,7 +96,7 @@ export function ConfigPanel({
                   <button
                     type="button"
                     onClick={() => onConfigChange({ folder })}
-                    className="pl-3 pr-1.5 py-1.5 font-mono text-xs whitespace-nowrap cursor-pointer focus-visible:outline-none"
+                    className="min-w-0 max-w-[460px] truncate pl-3 pr-1.5 py-1.5 font-mono text-xs whitespace-nowrap cursor-pointer focus-visible:outline-none"
                     title={folder}
                   >
                     {folder}
@@ -219,7 +219,7 @@ export function ConfigPanel({
               type="text"
               value={config.tag}
               onChange={(e) => onConfigChange({ tag: e.target.value })}
-              placeholder="1.0"
+              placeholder="ai"
               className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
             />
           </label>
